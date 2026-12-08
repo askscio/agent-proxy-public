@@ -1,0 +1,137 @@
+services:
+  authz: &authz
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: runtime
+    image: ${COMPOSE_PROJECT_NAME}-authz
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SSL_CERT_FILE: /fixtures/ca.pem
+    volumes:
+      - ${AGENT_PROXY_FIXTURES}:/fixtures:ro
+      - ${AGENT_PROXY_FIXTURES}/service.yaml:/config/service.yaml:ro
+    networks: [isolated]
+
+  mock:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: test
+    image: ${COMPOSE_PROJECT_NAME}-test
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [uvicorn, tests.harness.mock_microsoft:app, --host, 0.0.0.0, --port, "443", --ssl-certfile, /fixtures/server.pem, --ssl-keyfile, /fixtures/server.key, --no-access-log]
+    volumes:
+      - ${AGENT_PROXY_FIXTURES}:/fixtures:ro
+    networks:
+      isolated:
+        aliases: [graph.microsoft.test, tenant.sharepoint.test, login.microsoftonline.test, evil.test, untrusted.sharepoint.test]
+
+  gateway: &gateway
+    image: ${AGENTGATEWAY_IMAGE}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [-f, /fixtures/gateway.yaml]
+    environment:
+      RUST_LOG: info
+    volumes:
+      - ${AGENT_PROXY_FIXTURES}:/fixtures:ro
+    ports:
+      - "127.0.0.1::13002"
+    networks: [isolated]
+
+  gateway_public_roots:
+    <<: *gateway
+    command: [-f, /fixtures/gateway_public_roots.yaml]
+    ports: []
+  gateway_bad_ca:
+    <<: *gateway
+    command: [-f, /fixtures/gateway_bad_ca.yaml]
+    ports: []
+  gateway_bad_hostname:
+    <<: *gateway
+    command: [-f, /fixtures/gateway_bad_hostname.yaml]
+    ports: []
+  gateway_client_hostname:
+    <<: *gateway
+    command: [-f, /fixtures/gateway_client_hostname.yaml]
+    ports: []
+  gateway_authz_down:
+    <<: *gateway
+    command: [-f, /fixtures/gateway_authz_down.yaml]
+    ports: []
+
+  gateway_ca_init:
+    image: ${COMPOSE_PROJECT_NAME}-authz
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: [no-new-privileges:true]
+    network_mode: none
+    command: [agent-proxy-gateway-bootstrap, --test-upstream-ca, /etc/agent-proxy/upstream.pem]
+    environment:
+      AGENT_PROXY_GATEWAY_CA:
+      AGENT_PROXY_GATEWAY_HOSTS: '["graph.microsoft.test"]'
+    volumes:
+      - task_gateway_files:/run/agent-proxy
+
+  task_authz:
+    <<: *authz
+    command: [agent-proxy, --config-env, --host, 127.0.0.1]
+    environment:
+      SSL_CERT_FILE: /fixtures/ca.pem
+      AGENT_PROXY_SERVICE_CONFIG:
+    volumes:
+      - ${AGENT_PROXY_FIXTURES}:/fixtures:ro
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:9000/healthz', timeout=1).close()"]
+      interval: 1s
+      timeout: 2s
+      retries: 10
+
+  task_gateway:
+    image: ${AGENTGATEWAY_IMAGE}
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    network_mode: service:task_authz
+    depends_on:
+      gateway_ca_init:
+        condition: service_completed_successfully
+      task_authz:
+        condition: service_healthy
+    command: [-f, /run/agent-proxy/gateway/gateway.yaml]
+    environment:
+      RUST_LOG: info
+    volumes:
+      - task_gateway_files:/run/agent-proxy:ro
+      - ${AGENT_PROXY_FIXTURES}/ca.pem:/etc/agent-proxy/upstream.pem:ro
+
+  test:
+    image: ${COMPOSE_PROJECT_NAME}-test
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: test
+    environment:
+      SSL_CERT_FILE: /fixtures/ca.pem
+      PYTHONPATH: /app:/app/scripts
+    volumes:
+      - ${AGENT_PROXY_FIXTURES}:/fixtures
+    networks: [isolated]
+    command: [pytest, -q, -p, no:cacheprovider, tests/unit, tests/integration]
+
+networks:
+  isolated:
+    internal: true
+
+volumes:
+  task_gateway_files:

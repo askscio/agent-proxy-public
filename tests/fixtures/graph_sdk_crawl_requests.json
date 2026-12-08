@@ -1,0 +1,67 @@
+{
+  "sdk": "com.microsoft.graph:microsoft-graph:5.80.0",
+  "core": "com.microsoft.graph:microsoft-graph-core:2.0.21",
+  "capture": "RequestBuilder.buildRequest().getRequestUrl(); no network calls",
+  "requests": [
+    {
+      "url": "https://graph.microsoft.com/v1.0/sites/microsoft.graph.delta",
+      "method": "GET",
+      "rule": "graph_sites_delta"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/sites/microsoft.graph.getAllSites",
+      "method": "GET",
+      "rule": "graph_site_discovery"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/sites?search=%22https%3A%2F%2Ftenant.sharepoint.test%2Fsites%2Fdemo%22&%24top=999&%24select=id%2CdisplayName%2Cname%2CwebUrl%2Croot%2CsiteCollection&%24orderby=createdDateTime",
+      "method": "GET",
+      "rule": "graph_site_search_ordered"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/drives/b!drive/root/microsoft.graph.delta?%24top=999",
+      "method": "GET",
+      "rule": "graph_drive_delta"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/groups/microsoft.graph.delta?%24deltatoken=latest",
+      "method": "GET",
+      "rule": "graph_identity_groups_delta"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/drives/b!drive/items/item/microsoft.graph.extractSensitivityLabels",
+      "method": "POST",
+      "rule": "graph_extract_sensitivity_labels"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/drives/b!drive/root/microsoft.graph.delta(token='latest')",
+      "method": "GET",
+      "rule": "graph_drive_delta"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/reports/microsoft.graph.getSharePointActivityUserCounts(period='D7')",
+      "method": "GET",
+      "rule": "graph_corpus_reports"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/reports/microsoft.graph.getOneDriveUsageFileCounts(period='D7')",
+      "method": "GET",
+      "rule": "graph_corpus_reports"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/reports/microsoft.graph.getSharePointSiteUsageFileCounts(period='D7')",
+      "method": "GET",
+      "rule": "graph_corpus_reports"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/reports/microsoft.graph.getSharePointSiteUsagePages(period='D7')",
+      "method": "GET",
+      "rule": "graph_corpus_reports"
+    },
+    {
+      "url": "https://graph.microsoft.com/v1.0/reports/microsoft.graph.getSharePointSiteUsageSiteCounts(period='D7')",
+      "method": "GET",
+      "rule": "graph_corpus_reports"
+    }
+  ]
+}

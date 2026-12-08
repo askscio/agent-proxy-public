@@ -1,0 +1,13 @@
+.venv/
+.local/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.coverage
+terraform/aws/.terraform/
+terraform/aws/*.tfstate*
+terraform/aws/*.tfplan
+terraform/aws/sandbox.tfvars

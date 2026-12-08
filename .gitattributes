@@ -1,0 +1,2 @@
+# Unified-diff context prefixes include a space before source tabs and blank lines.
+docker/gateway_patches/*.patch whitespace=-blank-at-eol,-space-before-tab

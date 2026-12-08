@@ -1,0 +1,21 @@
+--- a/crates/agentgateway/src/proxy/httpproxy.rs
++++ b/crates/agentgateway/src/proxy/httpproxy.rs
+@@ -1048,6 +1048,18 @@
+ 			req
+ 				.extensions_mut()
+ 				.get_or_insert_with(|| crate::transport::BufferLimit::new(llm::DEFAULT_BUFFER_LIMIT));
++		}
++		// CEL ext-authz bodies are inspected before apply_request_policies installs
++		// its deadline. Bound that inspection by the same route timeout.
++		if let Some(timeout) = route_policies
++			.timeout
++			.select("timeout", &req)
++			.as_deref()
++			.and_then(|t| t.request_timeout)
++		{
++			req.body_mut().set_deadline(tokio::time::Instant::from_std(
++				log.start.as_instant() + timeout,
++			));
+ 		}
+ 		log.cel.ctx().maybe_buffer_request_body(&mut req).await;
+ 		if let Ok(Some(selected_backend)) = selected_backend.as_ref() {

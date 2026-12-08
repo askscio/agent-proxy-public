@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1
+# Local qualification build of v1.7.0 plus Host rejection, authz body deadlines, and error provenance.
+FROM rust:1.99.0-trixie@sha256:81015672d6939b0265f09adf96d5de125482bb1330106076956b0518e74edc90 AS build
+WORKDIR /source
+ADD --checksum=sha256:7ce83a53e1bb8cc9a5a057ed09c568e7969c769bf6bfbbd3543973f9e11742d4 https://codeload.github.com/agentgateway/agentgateway/tar.gz/26f5aebe99a36a037fe54f8080a608aca5547e15 /tmp/upstream.tar.gz
+RUN tar -xzf /tmp/upstream.tar.gz --strip-components=1 && rm /tmp/upstream.tar.gz
+COPY docker/gateway_patches/*.patch /tmp/patches/
+RUN git apply --check /tmp/patches/*.patch && \
+    git apply /tmp/patches/*.patch && \
+    rustfmt --check --edition 2024 crates/agentgateway/src/proxy/httpproxy.rs
+ENV VERSION=v1.7.0-agent-proxy.3 GIT_REVISION=26f5aebe99a36a037fe54f8080a608aca5547e15+duplicate-host+body-deadline+proxy-error
+ARG CARGO_BUILD_JOBS=4
+# The upstream CI profile keeps this local-development build small. UI is omitted;
+# all default crypto/allocator features remain enabled. This is not a release image.
+# Other checkouts can share newer Cargo artifacts. Serialize the build, refresh the
+# patched entry crates/build metadata, and verify the binary before copying it.
+RUN --mount=type=cache,id=agent-proxy-cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=agent-proxy-cargo-git,target=/usr/local/cargo/git \
+    --mount=type=cache,id=agent-proxy-cargo-target,target=/source/target,sharing=locked \
+    touch crates/agentgateway/src/lib.rs crates/agentgateway-app/src/main.rs crates/core/build.rs && \
+    cargo test --locked --profile ci -p agentgateway --lib host_header_tests && \
+    cargo build --locked --profile ci -p agentgateway-app && \
+    mkdir /out && cp target/ci/agentgateway /out/agentgateway && \
+    /out/agentgateway --version | grep -F "\"git_revision\": \"$GIT_REVISION\""
+
+# Retain the pinned upstream runtime environment, replacing only the gateway binary.
+FROM cr.agentgateway.dev/agentgateway@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
+COPY --from=build /out/agentgateway /app/agentgateway
+COPY --from=build /source/LICENSE /usr/share/licenses/agentgateway/LICENSE
+LABEL org.opencontainers.image.source="https://github.com/askscio/agent-proxy-public" \
+      org.opencontainers.image.version="v1.7.0-agent-proxy.3" \
+      org.opencontainers.image.description="Local agent-proxy qualification build; duplicate Host rejection, authz body deadlines, and error provenance" \
+      org.opencontainers.image.revision="26f5aebe99a36a037fe54f8080a608aca5547e15+duplicate-host+body-deadline+proxy-error"

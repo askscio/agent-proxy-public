@@ -1,0 +1,353 @@
+# SharePoint Online crawl operations. Sources and constraints: docs/sharepoint_crawl.md.
+patterns:
+  site: (?!(?i:(?:microsoft\.graph\.)?(?:delta|getAllSites))(?:/|$))(?:[A-Za-z0-9_-]+|[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+,[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12},[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})
+  uuid: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+  id: '(?!(?i:(?:microsoft\.graph\.)?delta)(?:/|$))[A-Za-z0-9_!][A-Za-z0-9_.!~-]*'
+  mail_folder: '(?!(?i:(?:microsoft\.graph\.)?delta)(?:/|$))[A-Za-z0-9_-]+={0,2}'
+  web: (?:/[^/?#\\]+)*/_api/web
+rules:
+- name: sharepoint_welcome_page
+  resource: sharepoint
+  path: /sites/[A-Za-z0-9_-]+/_api/web
+  query:
+    $select: welcomepage
+- name: graph_site_discovery
+  resource: graph
+  path: /v1\.0/sites(?:/(?:microsoft\.graph\.)?getAllSites)?
+  optional_query: &graph_site_discovery_query
+    $top: '[1-9][0-9]{0,3}'
+    $skip: '[0-9]+'
+    $skiptoken: '[^\x00-\x1f\x7f]+'
+    $select: '[A-Za-z0-9_*/,]+'
+    $expand: '[A-Za-z0-9_$(),/;= .''-]+'
+    $filter: '[^\x00-\x1f\x7f]+'
+    search: '[^\x00-\x1f\x7f]+'
+    $search: '[^\x00-\x1f\x7f]+'
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_site_search_ordered
+  resource: graph
+  path: /v1\.0/sites
+  query:
+    $orderby: createdDateTime
+  optional_query: *graph_site_discovery_query
+  require_any_query_key: [search, $search, $skiptoken]
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_sites_delta
+  resource: graph
+  path: /(?:v1\.0|beta)/sites/(?:microsoft\.graph\.)?delta
+  optional_query: &id002
+    $top: '[1-9][0-9]{0,3}'
+    $skip: '[0-9]+'
+    $skiptoken: '[^\x00-\x1f\x7f]+'
+    $select: '[A-Za-z0-9_*/,]+'
+    $expand: '[A-Za-z0-9_$(),/;= .''-]+'
+    $filter: '[^\x00-\x1f\x7f]+'
+    token: '[^\x00-\x1f\x7f]+'
+    $token: '[^\x00-\x1f\x7f]+'
+    $deltatoken: '[^\x00-\x1f\x7f]+'
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_site_metadata
+  resource: graph
+  path: /v1\.0/sites/@site@
+  query:
+    $select: id,webUrl
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_site_crawl_metadata
+  expansions: [drives]
+  resource: graph
+  path: /v1\.0/sites/@site@
+  optional_query: &id001
+    $top: '[1-9][0-9]{0,3}'
+    $skip: '[0-9]+'
+    $skiptoken: '[^\x00-\x1f\x7f]+'
+    $select: '[A-Za-z0-9_*/,]+'
+    $expand: '[A-Za-z0-9_$(),/;= .''-]+'
+    $filter: '[^\x00-\x1f\x7f]+'
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_site_by_path
+  expansions: [drives]
+  resource: graph
+  path: /v1\.0/sites/(?!(?i:(?:microsoft\.graph\.)?(?:delta|getAllSites))(?:/|$))[A-Za-z0-9][A-Za-z0-9.-]*(?::(?:/[^/?#\\:]+)*:?)?
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_subsites
+  resource: graph
+  path: /v1\.0/sites/@site@/sites
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_site_drives_columns
+  expansions: [list, list/columns]
+  resource: graph
+  path: /v1\.0/sites/@site@/(?:drives|columns)
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_list_metadata
+  expansions: [columns]
+  resource: graph
+  path: /v1\.0/sites/@site@/lists/@id@(?:/columns)?
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_list_delta
+  expansions: [fields]
+  resource: graph
+  path: /(?:v1\.0|beta)/sites/@site@/lists/@id@/items/delta
+  optional_query: *id002
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_list_items
+  expansions: [fields, versions, versions/fields]
+  resource: graph
+  path: /v1\.0/sites/@site@/lists/@id@/items(?:/@id@)?
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_list_permissions
+  resource: graph
+  path: /(?:v1\.0|beta)/sites/@site@/lists/@id@/items/@id@/permissions
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_drive_delta
+  resource: graph
+  path: /v1\.0/drives/@id@/root/(?:microsoft\.graph\.)?delta(?:\(token=\x27[^\x27/]+\x27\))?
+  optional_query: *id002
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_drive_metadata
+  expansions: [list, listItem, listItem/fields, versions]
+  resource: graph
+  path: /v1\.0/drives/@id@(?:/(?:root|items/@id@))?
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_drive_permissions
+  resource: graph
+  path: /v1\.0/drives/@id@/items/@id@/permissions
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_file_content
+  resource: graph
+  path: /v1\.0/drives/@id@/items/@id@/(?:versions/@id@/)?content
+  optional_query: {}
+  accept:
+  - application/json
+  - application/octet-stream
+  - '*/*'
+- name: graph_welcome_page_hint
+  resource: graph
+  path: /v1\.0/shares/u![A-Za-z0-9_-]+/(?:listItem|driveItem)
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_user_drives
+  expansions: [list]
+  resource: graph
+  path: /v1\.0/users/@id@/drives
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_mail_folders
+  resource: graph
+  path: /v1\.0/users/@id@/mailFolders(?:/@mail_folder@(?:/childFolders)?)?
+  optional_query:
+    $top: '[1-9][0-9]{0,3}'
+    $skip: '[0-9]+'
+    $skiptoken: '[^\x00-\x1f\x7f]+'
+    $select: '[A-Za-z0-9_,]+'
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_identity_users
+  expansions: [manager]
+  resource: graph
+  path: /v1\.0/users(?:/@id@)?
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_identity_groups_delta
+  resource: graph
+  path: /v1\.0/groups/(?:microsoft\.graph\.)?delta
+  optional_query: *id002
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_identity_groups
+  expansions: [manager]
+  resource: graph
+  path: /v1\.0/groups(?:/@id@(?:/(?:members|owners|transitiveMembers)(?:/microsoft\.graph\.user)?)?)?
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_identity_photo
+  resource: graph
+  path: /v1\.0/users/@id@/photo/\$value
+  optional_query: {}
+  accept:
+  - application/json
+  - image/jpeg
+  - '*/*'
+- name: sharepoint_web_metadata
+  resource: sharepoint
+  path: '@web@'
+  optional_query: *id001
+- name: sharepoint_crawl_settings
+  resource: sharepoint
+  path: '@web@/(?:nocrawl|EffectiveBasePermissions)'
+  optional_query: {}
+- name: sharepoint_site_identity
+  expansions: [Users]
+  resource: sharepoint
+  path: '@web@/(?:SiteUsers|SiteGroups)'
+  optional_query: *id001
+- name: sharepoint_lists
+  expansions: [RootFolder]
+  resource: sharepoint
+  path: '@web@/lists(?:\((?:guid)?''@uuid@''\))?'
+  optional_query: *id001
+- name: sharepoint_list_items
+  expansions: [properties, roleassignments, roleassignments/roledefinitionbindings, roleassignments/member, roleassignments/member/users]
+  resource: sharepoint
+  path: '@web@/lists\(''@uuid@''\)/items(?:\(''?[0-9]+''?\))?'
+  optional_query: *id001
+- name: sharepoint_role_assignments
+  expansions: [Member, Member/Users, RoleDefinitionBindings]
+  resource: sharepoint
+  path: '@web@/lists\(''@uuid@''\)(?:/items\([0-9]+\))?/roleassignments'
+  optional_query: *id001
+- name: sharepoint_web_parts
+  expansions: [WebPart, WebPart/Properties]
+  resource: sharepoint
+  path: '@web@/GetFileById\(''@uuid@''\)/GetLimitedWebPartManager\(scope=1\)/WebParts'
+  optional_query: *id001
+- name: sharepoint_export_web_part
+  resource: sharepoint
+  path: '@web@/GetFileById\(''@uuid@''\)/GetLimitedWebPartManager\(scope=1\)/ExportWebPart'
+  optional_query: {}
+  methods:
+  - POST
+  body: web_part_export
+- name: sharepoint_export_batch
+  resource: sharepoint
+  path: (?:/[^/?#\\]+)*/_api/\$batch
+  optional_query: {}
+  methods:
+  - POST
+  body: sharepoint_batch
+  accept:
+  - ''
+  - application/json
+  - '*/*'
+- name: graph_subscription_create
+  resource: graph
+  path: /v1\.0/subscriptions
+  optional_query: {}
+  methods:
+  - POST
+  body: subscription_create
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_subscription_renew
+  resource: graph
+  path: /v1\.0/subscriptions/@uuid@
+  optional_query: {}
+  methods:
+  - PATCH
+  body: subscription_renew
+  accept:
+  - application/json
+  - '*/*'
+- name: sharepoint_root_web
+  resource: sharepoint
+  path: (?:/[^/?#\\]+)*/_api/site/rootWeb
+  optional_query: {}
+- name: graph_user_transitive_groups
+  resource: graph
+  path: /v1\.0/users/@id@/transitiveMemberOf/microsoft\.graph\.group
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_sensitivity_labels
+  resource: graph
+  path: /v1\.0/security/dataSecurityAndGovernance/sensitivityLabels
+  optional_query: {}
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_extract_sensitivity_labels
+  resource: graph
+  path: /v1\.0/drives/@id@/items/@id@/(?:microsoft\.graph\.)?extractSensitivityLabels
+  optional_query: {}
+  methods:
+  - POST
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_drive_activity
+  expansions: [driveItem]
+  resource: graph
+  path: /v1\.0/drives/@id@/activities
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_list_activity
+  expansions: [listItem, driveItem, driveItem/listItem]
+  resource: graph
+  path: /v1\.0/sites/@site@/lists/@id@/activities
+  optional_query: *id001
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_user_insights
+  resource: graph
+  path: /v1\.0/users/@id@/insights/(?:used|shared)
+  optional_query:
+    $top: '[1-9][0-9]{0,3}'
+    $skip: '[0-9]+'
+    $skiptoken: '[^\x00-\x1f\x7f]+'
+    $select: '[A-Za-z0-9_*/,]+'
+    $expand: '[A-Za-z0-9_$(),/;= .''-]+'
+    $filter: '[^\x00-\x1f\x7f]+'
+    $orderby: '[A-Za-z0-9_/ ,]+'
+  accept:
+  - application/json
+  - '*/*'
+- name: graph_corpus_reports
+  resource: graph
+  path: /v1\.0/reports/(?:microsoft\.graph\.)?(?:getSharePointActivityUserCounts|getSharePointSiteUsageSiteCounts|getSharePointSiteUsagePages|getSharePointSiteUsageFileCounts|getOneDriveUsageFileCounts)\(period='D7'\)
+  accept:
+  - application/json
+  - application/octet-stream
+  - text/csv
+  - '*/*'

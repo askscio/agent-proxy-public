@@ -1,0 +1,38 @@
+{
+  "kid": "local",
+  "profile": "primary",
+  "request": {
+    "method": "GET",
+    "authority": "graph.microsoft.com",
+    "target": "/v1.0/sites/site-id?$select=id,webUrl",
+    "headers": [
+      [
+        "accept",
+        "application/json"
+      ],
+      [
+        "content-length",
+        "0"
+      ]
+    ]
+  },
+  "body_base64": "",
+  "public_key": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs8KFA6gH4RFdtWoEiTp+\n3dfIZvJ8JsHb4jl2aJll9jNor5Ot9N9JhjgfGKS8VGCxiT3PzmamoZfif6HVIqiC\n6Y/J1zp0RSZ6DbhUjJec/fPjwBIKKv2qQvwLqqXvhev53YoluLjdFLwyku+3MEKW\nFCZPsxysWnzRb0f353Ru/AmtHVsiJMafJ2kMHG1sH/n5uTTDs87SmD4KHHAWw8UP\nke3MUQwN5Qk8fo6zypsQf2aJC+nOc6ZcQDb6Gg7EdcUwQy1qloOS7PSzkUhu0tLc\nxYely1jWX7fXxRys2ZD5R3QlnlNAhFZXHaeCmOkIbW7hRpZSyguz0Yz1EQQivX43\nvQIDAQAB\n-----END PUBLIC KEY-----\n",
+  "claims": {
+    "v": 1,
+    "aud": "glean-agent-proxy",
+    "iat": 1000,
+    "exp": 1060,
+    "profile": "primary",
+    "method": "GET",
+    "authority": "graph.microsoft.com:443",
+    "target": "/v1.0/sites/site-id?$select=id,webUrl",
+    "headers": {
+      "accept": "bacb769b46f6d169fb227ea026550f411d46cbe66a9c2a6ba36449c8cf8e4dea",
+      "content-length": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "jwt": "eyJhbGciOiJSUzI1NiIsImtpZCI6ImxvY2FsIiwidHlwIjoiYWdlbnQtcHJveHkrand0In0.eyJ2IjoxLCJhdWQiOiJnbGVhbi1hZ2VudC1wcm94eSIsImlhdCI6MTAwMCwiZXhwIjoxMDYwLCJwcm9maWxlIjoicHJpbWFyeSIsIm1ldGhvZCI6IkdFVCIsImF1dGhvcml0eSI6ImdyYXBoLm1pY3Jvc29mdC5jb206NDQzIiwidGFyZ2V0IjoiL3YxLjAvc2l0ZXMvc2l0ZS1pZD8kc2VsZWN0PWlkLHdlYlVybCIsImhlYWRlcnMiOnsiYWNjZXB0IjoiYmFjYjc2OWI0NmY2ZDE2OWZiMjI3ZWEwMjY1NTBmNDExZDQ2Y2JlNjZhOWMyYTZiYTM2NDQ5YzhjZjhlNGRlYSIsImNvbnRlbnQtbGVuZ3RoIjoiNWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI0NjcyOWQ3M2EyN2ZiNTdlOSJ9LCJib2R5X3NoYTI1NiI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ.EA9zplWUSNw5NuA5cL--l8uK6ZSYKuFgppaltkk9VMBD1atQlHUKQItcqMp2YZ0l7YpeXCCgSsv9rr6gpPttp38tRfo-RXkoWNGojXhzBnFBRCCfk5mIr_MPThbhUeMD9dX_qlJdrMixPWzAucifkLzarTRvHn10YW3BSRSNckOd_mnlRV_YnrlO-0bJ-5kOHAmIgkg6qY4mn8Fo7_y_B7lNBgqPRL7_db0KWp2Ct2oDIK8dsmVCkZjqHMdNnyejoAv_q6m6P24ysQlz3e7gtmpwpLC54xf7c1tJspnVfIA6jZLzpLtxT1quFcYwEyEFco7qSJ2Z3akcgj8pgubHZw",
+  "verify_at": 1001
+}

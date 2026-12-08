@@ -1,0 +1,82 @@
+diff --git a/crates/agentgateway/src/proxy/httpproxy.rs b/crates/agentgateway/src/proxy/httpproxy.rs
+index 26e89e0..9b089ca 100644
+--- a/crates/agentgateway/src/proxy/httpproxy.rs
++++ b/crates/agentgateway/src/proxy/httpproxy.rs
+@@ -844,7 +844,7 @@ impl HTTPProxy {
+ 
+ 		crate::http::mark_sensitive_headers(&mut req, &self.inputs.cfg.sensitive_headers);
+ 		normalize_uri(log.tls_info.as_ref(), &mut req)
+-			.map_err(ProxyError::Processing)
++			.map_err(|_| ProxyError::InvalidRequest)
+ 			.snapshot_on_err(log, &mut req)?;
+ 		set_destination_hostname(&mut req);
+ 		let connect_upgrade = if req.method() == ::http::Method::CONNECT {
+@@ -4762,6 +4762,17 @@ fn get_upgrade_type(headers: &HeaderMap) -> Option<HeaderValue> {
+ // Normalize the Host header into the URI authority so the rest of the code doesn't need to care
+ // whether the client supplied Host or :authority.
+ fn normalize_uri(tls: Option<&TLSConnectionInfo>, req: &mut Request) -> anyhow::Result<()> {
++	// HeaderMap::remove discards every value and returns only the first. Reject
++	// duplicates before normalization loses the evidence needed by authorization.
++	anyhow::ensure!(
++		req
++			.headers()
++			.get_all(http::header::HOST)
++			.iter()
++			.nth(1)
++			.is_none(),
++		"multiple Host headers"
++	);
+ 	debug!("request before normalization: {req:?}");
+ 	let host = req.headers_mut().remove(http::header::HOST);
+ 	if req.uri().authority().is_none()
+@@ -4804,6 +4815,50 @@ fn normalize_hostname(hostname: &str) -> Option<String> {
+ 	(!hostname.is_empty()).then(|| hostname.to_ascii_lowercase())
+ }
+ 
++#[cfg(test)]
++mod host_header_tests {
++	use super::*;
++
++	#[test]
++	fn normalize_uri_rejects_duplicate_hosts_before_removing_them() {
++		for uri in ["/metadata", "https://graph.example/metadata"] {
++			for second_host in ["graph.example", "other.example"] {
++				let mut req = ::http::Request::builder()
++					.uri(uri)
++					.header("Host", "graph.example")
++					.header("hOsT", second_host)
++					.body(http::Body::empty())
++					.unwrap();
++				assert!(normalize_uri(None, &mut req).is_err());
++				assert_eq!(req.headers().get_all(http::header::HOST).iter().count(), 2);
++			}
++		}
++	}
++
++	#[test]
++	fn normalize_uri_preserves_single_host_behavior() {
++		let mut req = ::http::Request::builder()
++			.uri("/metadata")
++			.header("Host", "graph.example")
++			.body(http::Body::empty())
++			.unwrap();
++		normalize_uri(None, &mut req).unwrap();
++		assert_eq!(req.uri().authority().unwrap().as_str(), "graph.example");
++		assert!(!req.headers().contains_key(http::header::HOST));
++	}
++
++	#[test]
++	fn normalize_uri_preserves_authority_without_host() {
++		let mut req = ::http::Request::builder()
++			.version(::http::Version::HTTP_2)
++			.uri("https://graph.example/metadata")
++			.body(http::Body::empty())
++			.unwrap();
++		normalize_uri(None, &mut req).unwrap();
++		assert_eq!(req.uri().authority().unwrap().as_str(), "graph.example");
++	}
++}
++
+ #[cfg(test)]
+ mod destination_context_tests {
+ 	use super::*;

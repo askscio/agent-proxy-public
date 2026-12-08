@@ -1,0 +1,18 @@
+diff --git a/crates/agentgateway/src/proxy/httpproxy.rs b/crates/agentgateway/src/proxy/httpproxy.rs
+--- a/crates/agentgateway/src/proxy/httpproxy.rs
++++ b/crates/agentgateway/src/proxy/httpproxy.rs
+@@ -782,6 +782,14 @@
+ 			.await
+ 		{
+ 			(resp, reason) = resolve_response(Err(failure), log.as_mut().unwrap(), is_grpc_request);
++		}
++		// Route response policies may not be registered when authorization or routing fails.
++		// Stamp at the final boundary so callers never mistake these failures for upstream errors.
++		if reason != ProxyResponseReason::Upstream && resp.status().as_u16() >= 400 {
++			resp.headers_mut().insert(
++				"x-glean-agent-proxy-error",
++				HeaderValue::from_static("proxy_error"),
++			);
+ 		}
+ 		// LLM buffering deliberately leaves decoded bodies plain so response policies can safely read
+ 		// and replace them. Restore the upstream-selected encoding only after every such policy ran.

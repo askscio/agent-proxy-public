@@ -1,0 +1,64 @@
+name: Standalone proxy qualification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Prepare disk and memory for the Rust gateway build
+        run: |
+          df -h /
+          # This job builds inside Docker; these hosted-runner SDKs are unused.
+          # Reclaim their disk before allocating swap or downloading build images.
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android /usr/local/.ghcup /opt/hostedtoolcache
+          sudo fallocate -l 8G /swapfile_agent_proxy
+          sudo chmod 600 /swapfile_agent_proxy
+          sudo mkswap /swapfile_agent_proxy
+          sudo swapon /swapfile_agent_proxy
+          df -h /
+          available_kib=$(df -Pk / | awk 'NR == 2 {print $4}')
+          if (( available_kib < 25 * 1024 * 1024 )); then
+            echo "Need at least 25 GiB free after swap for gateway compilation and Docker images" >&2
+            exit 1
+          fi
+      - name: Patched v1.7 build and complete isolated suite
+        env:
+          AGENT_PROXY_BUILD_JOBS: "2"
+        run: ./scripts/test_local.sh
+      - name: Report runner storage
+        if: always()
+        run: |
+          df -h /
+          docker system df
+      # Do not upload .local: it contains disposable private keys and fake tokens.
+  upstream_comparison:
+    # Explicit manual diagnostics; upstream images still fail duplicate-Host tests.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        gateway: [upstream, baseline]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Unmodified upstream comparison (strict tests, no suppressed failures)
+        env:
+          GATEWAY: ${{ matrix.gateway }}
+        run: ./scripts/test_local.sh "--$GATEWAY"
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Build locked tooling image
+        run: docker build --target test -f docker/Dockerfile -t agent_proxy_lint .
+      - name: Lint
+        run: docker run --rm --entrypoint ruff -v "$PWD:/source:ro" -w /source agent_proxy_lint check --no-cache .
+      - name: Formatting
+        run: docker run --rm --entrypoint ruff -v "$PWD:/source:ro" -w /source agent_proxy_lint format --check --no-cache .
